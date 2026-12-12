@@ -1,0 +1,34 @@
+{
+  "name": "qnx-mcp-telemetry-studio",
+  "version": "1.0.0",
+  "description": "Zero-dependency QNX Neutrino 8.0 host telemetry studio, qconn TCP client, priority-inversion & IPC deadlock analyzer, and STDIO MCP server for AI-assisted RTOS debugging.",
+  "type": "module",
+  "license": "MIT",
+  "author": "leonx <839962484@qq.com>",
+  "bin": {
+    "qnx-mcp-studio": "./src/server.mjs",
+    "qnx-mcp-server": "./src/mcp_server.mjs"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "mcp": "node src/mcp_server.mjs",
+    "build:pages": "node scripts/build_pages.mjs",
+    "test": "node --test test/qnx_studio.test.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "qnx",
+    "neutrino",
+    "rtos",
+    "qconn",
+    "mcp",
+    "model-context-protocol",
+    "priority-inversion",
+    "ipc",
+    "embedded",
+    "automotive",
+    "telemetry"
+  ]
+}

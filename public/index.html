@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QNX-MCP Telemetry Studio — Neutrino 8.0 RTOS &amp; Priority-Inversion Inspector</title>
+  <style>
+    :root {
+      --bg-0: #060a12;
+      --bg-1: #0c1322;
+      --bg-2: #121c30;
+      --bg-3: #18253e;
+      --border: #1e2f4d;
+      --border-hi: #2d4772;
+      --text-0: #f1f5f9;
+      --text-1: #cbd5e1;
+      --text-2: #8ca0be;
+      --cyan: #00e5ff;
+      --blue: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --rose: #f43f5e;
+      --violet: #a855f7;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(0, 229, 255, 0.08), transparent 65%),
+        radial-gradient(ellipse 60% 35% at 90% 10%, rgba(59, 130, 246, 0.07), transparent 60%);
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(12, 19, 34, 0.94);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      flex-wrap: nowrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(59, 130, 246, 0.28));
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.18);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 14.5px;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      padding: 1px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--text-2);
+      font-family: var(--mono);
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .scenario-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-0);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .scenario-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-2);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .scenario-btn:hover { color: var(--text-0); background: var(--bg-2); }
+    .scenario-btn.active {
+      color: var(--text-0);
+      background: var(--bg-3);
+      border-color: var(--border-hi);
+      box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-ok { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot-crit { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .dot-dead { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+    .dot-live { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .conn-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg-2);
+      color: var(--text-1);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .conn-pill.live {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+    .btn {
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg-2);
+      color: var(--text-0);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-3); border-color: var(--cyan); color: #fff; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(14, 165, 233, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.1); border-color: var(--cyan); }
+    .btn-success {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: rgba(52, 211, 153, 0.6);
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 12px 18px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: linear-gradient(180deg, rgba(18, 28, 48, 0.92), rgba(12, 19, 34, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: var(--kpi-accent, var(--cyan));
+      opacity: 0.75;
+    }
+    .kpi-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-2);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-0);
+      line-height: 1.15;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      font-family: var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Panels */
+    .split-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+    .split-secondary {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(12, 19, 34, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 13px;
+      background: rgba(18, 28, 48, 0.72);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.01em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-0);
+    }
+    .panel-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-body {
+      padding: 12px 13px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Timeline Canvas */
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 10.5px;
+      color: var(--text-2);
+      font-family: var(--mono);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 312px;
+      background: #070c16;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    #timelineCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .canvas-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(8, 13, 24, 0.96);
+      border: 1px solid var(--cyan);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-0);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      display: none;
+      z-index: 10;
+      max-width: 300px;
+    }
+
+    /* SVG IPC Graph */
+    .svg-wrap {
+      position: relative;
+      width: 100%;
+      height: 312px;
+      background: #070c16;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    #ipcSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .ipc-node { cursor: pointer; transition: filter 0.15s ease; }
+    .ipc-node:hover { filter: brightness(1.18); }
+    .ipc-selection-bar {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-1);
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Priority Inversion / Alert Cards */
+    .alert-card {
+      border-radius: 8px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .alert-card.critical {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(18, 28, 48, 0.95));
+    }
+    .alert-card.resolved {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(18, 28, 48, 0.95));
+    }
+    .alert-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .badge-crit { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .badge-warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .badge-boost { background: rgba(168, 85, 247, 0.22); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.5); }
+    .badge-info { background: rgba(0, 229, 255, 0.14); color: #67e8f9; border: 1px solid rgba(0, 229, 255, 0.35); }
+
+    .chain-diagram {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(6, 10, 18, 0.72);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .chain-pill {
+      padding: 3px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg-2);
+    }
+    .chain-pill.high { border-color: var(--red); color: #fecaca; }
+    .chain-pill.mutex { border-color: var(--cyan); color: #a5f3fc; }
+    .chain-pill.low { border-color: var(--amber); color: #fde68a; }
+    .chain-pill.boosted { border-color: var(--violet); color: #e9d5ff; background: rgba(168, 85, 247, 0.16); }
+    .chain-pill.interf { border-color: var(--orange); color: #fed7aa; }
+    .chain-arrow { color: var(--text-2); font-weight: 700; }
+
+    .code-box {
+      position: relative;
+      background: #050911;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a5f3fc;
+      overflow-x: auto;
+      white-space: pre;
+      line-height: 1.5;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-size: 10px;
+      padding: 3px 7px;
+    }
+
+    /* Tabs (MCP / Raw pidin / Live QConn) */
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--bg-3);
+      color: var(--cyan);
+      border-color: var(--border-hi);
+    }
+    .tool-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mcp-output {
+      background: #050911;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      max-height: 250px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .raw-textarea {
+      width: 100%;
+      min-height: 130px;
+      background: #050911;
+      color: #cbd5e1;
+      border: 1px solid var(--border-hi);
+      border-radius: 6px;
+      padding: 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      resize: vertical;
+    }
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .text-input {
+      background: #050911;
+      border: 1px solid var(--border-hi);
+      color: var(--text-0);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 6px 9px;
+      border-radius: 6px;
+    }
+
+    /* CPU Grid & Thread Table */
+    .cpu-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .cpu-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cpu-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .bar-track {
+      height: 6px;
+      background: #070c16;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    th {
+      text-align: left;
+      padding: 7px 10px;
+      background: var(--bg-2);
+      color: var(--text-2);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 6px 10px;
+      border-bottom: 1px solid rgba(30, 47, 77, 0.55);
+      color: var(--text-1);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(24, 37, 62, 0.55); }
+
+    .state-pill {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .st-RUNNING { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .st-READY { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .st-MUTEX { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .st-REPLY, .st-SEND { background: rgba(244, 63, 94, 0.24); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+    .st-RECEIVE { background: rgba(0, 229, 255, 0.14); color: #67e8f9; }
+    .st-NANOSLEEP { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+
+    .hidden { display: none !important; }
+
+    @keyframes pulseEdge {
+      0%, 100% { stroke-opacity: 0.95; }
+      50% { stroke-opacity: 0.35; }
+    }
+    .edge-deadlock {
+      animation: pulseEdge 1.1s infinite ease-in-out;
+    }
+
+    @media (max-width: 1120px) {
+      .topbar { flex-wrap: wrap; }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .split-main, .split-secondary { grid-template-columns: 1fr; }
+      .cpu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="#00e5ff" stroke-width="2" fill="rgba(0,229,255,0.12)"/>
+          <circle cx="12" cy="12" r="3.2" fill="#3b82f6" stroke="#00e5ff" stroke-width="1.5"/>
+          <line x1="12" y1="2" x2="12" y2="8.8" stroke="#00e5ff" stroke-width="1.5"/>
+          <line x1="21" y1="17" x2="14.8" y2="13.6" stroke="#00e5ff" stroke-width="1.5"/>
+          <line x1="3" y1="17" x2="9.2" y2="13.6" stroke="#00e5ff" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">
+          QNX-MCP Telemetry Studio
+          <span class="brand-tag">NEUTRINO 8.0</span>
+        </div>
+        <div class="brand-sub" id="sysMeta">procnto-smp-instr · x86_64 · 4 SMP Cores · STDIO MCP v1.0</div>
+      </div>
+    </div>
+
+    <div class="scenario-bar" role="tablist" aria-label="QNX Telemetry Scenarios">
+      <button class="scenario-btn" data-scenario="healthy_adas"><span class="dot dot-ok"></span>Healthy ADAS</button>
+      <button class="scenario-btn active" data-scenario="priority_inversion"><span class="dot dot-crit"></span>Priority Inversion</button>
+      <button class="scenario-btn" data-scenario="ipc_deadlock"><span class="dot dot-dead"></span>IPC Deadlock</button>
+      <button class="scenario-btn" data-scenario="live_qconn"><span class="dot dot-live"></span>Live QConn</button>
+    </div>
+
+    <div class="actions">
+      <div class="conn-pill" id="connPill"><span class="dot dot-live"></span><span>SIMULATOR · qconn:8000</span></div>
+      <button class="btn" id="btnExportJson" title="Download JSON Diagnostic Report">Export JSON</button>
+      <button class="btn btn-primary" id="btnExportMd" title="Download Markdown Diagnostic Report">Export MD</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="RTOS Health KPIs">
+      <div class="kpi-card" id="kpiHealthCard" style="--kpi-accent: var(--red);">
+        <div class="kpi-label"><span>RTOS Health Score</span><span id="kpiHealthBadge" class="badge badge-crit">CRITICAL</span></div>
+        <div class="kpi-value" id="kpiHealthVal">52 / 100</div>
+        <div class="kpi-sub" id="kpiHealthSub">WCET violation detected</div>
+      </div>
+      <div class="kpi-card" id="kpiInvCard" style="--kpi-accent: var(--red);">
+        <div class="kpi-label"><span>Priority Inversions</span><span id="kpiInvBadge" class="badge badge-crit">UNBOUNDED</span></div>
+        <div class="kpi-value" id="kpiInvVal">1 Active</div>
+        <div class="kpi-sub" id="kpiInvSub">mutex_can_bus (PTHREAD_PRIO_NONE)</div>
+      </div>
+      <div class="kpi-card" id="kpiBlockCard" style="--kpi-accent: var(--amber);">
+        <div class="kpi-label"><span>Worst-Case Blocking</span><span class="badge badge-info">MICROSEC</span></div>
+        <div class="kpi-value" id="kpiBlockVal">4,280 µs</div>
+        <div class="kpi-sub" id="kpiBlockSub">AEB deadline 2,000 µs (+2,280 µs)</div>
+      </div>
+      <div class="kpi-card" id="kpiIpcCard" style="--kpi-accent: var(--cyan);">
+        <div class="kpi-label"><span>QNX IPC Channels</span><span id="kpiIpcBadge" class="badge badge-info">SYNC</span></div>
+        <div class="kpi-value" id="kpiIpcVal">0 Deadlocks</div>
+        <div class="kpi-sub" id="kpiIpcSub">1 blocked edge · 1,140 msg/s</div>
+      </div>
+      <div class="kpi-card" style="--kpi-accent: var(--emerald);">
+        <div class="kpi-label"><span>SMP CPU &amp; Ctx Switch</span><span class="badge badge-ok">4 CORES</span></div>
+        <div class="kpi-value" id="kpiCpuVal">60.9%</div>
+        <div class="kpi-sub" id="kpiCpuSub">59,000 ctx/s · p99 IRQ 14.8 µs</div>
+      </div>
+    </section>
+
+    <!-- Primary Engineering Visualization Row -->
+    <section class="split-main">
+      <!-- Live RTOS Scheduler Swimlane Timeline -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>RTOS Scheduler Swimlane Timeline</span>
+            <span class="badge badge-info" id="timelineWindowBadge" style="text-transform:none;">0 – 6,000 µs</span>
+          </div>
+          <div class="panel-meta">
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:#10b981;"></span>RUN</span>
+              <span class="legend-item"><span class="swatch" style="background:#ef4444;"></span>MUTEX INV</span>
+              <span class="legend-item"><span class="swatch" style="background:#f59e0b;"></span>INTERFERER</span>
+              <span class="legend-item"><span class="swatch" style="background:#a855f7;"></span>PI BOOST</span>
+              <span class="legend-item"><span class="swatch" style="background:#f43f5e;"></span>IPC BLOCK</span>
+            </div>
+            <button class="btn" id="btnTogglePlay" style="padding:3px 8px;font-size:11px;">Pause Sweep</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="canvas-wrap">
+            <canvas id="timelineCanvas"></canvas>
+            <div class="canvas-tooltip" id="canvasTooltip"></div>
+          </div>
+          <div class="ipc-selection-bar">
+            <span id="timelineHint">Hover any execution span to inspect QNX Neutrino thread priority, CPU core &amp; microsecond latency.</span>
+            <span id="cursorReadout" style="color:var(--cyan);">t = 0 µs</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive SVG QNX IPC Channel Topology Graph -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>QNX IPC MsgSend / MsgReply Graph</span>
+            <span class="badge badge-info" id="ipcGraphBadge">CHANNELS</span>
+          </div>
+          <div class="panel-meta">
+            <span>Solid: MsgSend · Dashed: Pulse</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="svg-wrap">
+            <svg id="ipcSvg" viewBox="0 0 540 310" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div class="ipc-selection-bar" id="ipcNodeInfo">
+            <span>Click any QNX process node to inspect its ChannelCreate IDs, priority &amp; MsgSend edges.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Secondary Row: Priority Inversion / Deadlock Inspector + MCP Console -->
+    <section class="split-secondary">
+      <!-- Priority Inversion & Deadlock Inspector -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>Priority Inversion &amp; Deadlock Inspector</span>
+          </div>
+          <div class="panel-meta">
+            <button class="btn btn-success" id="btnToggleFix">Apply PTHREAD_PRIO_INHERIT Fix</button>
+          </div>
+        </div>
+        <div class="panel-body" id="diagnosticCards">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- MCP STDIO Tool Console + Raw Parser + Live QConn Config -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span>MCP JSON-RPC 2.0 &amp; Target Console</span>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="mcp">MCP Tools</button>
+            <button class="tab-btn" data-tab="raw">Raw pidin Parser</button>
+            <button class="tab-btn" data-tab="qconn">Live QConn</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <!-- Tab 1: MCP Tools -->
+          <div id="tab-mcp" style="display:flex;flex-direction:column;gap:9px;">
+            <div class="tool-row">
+              <button class="btn btn-primary mcp-tool-btn" data-tool="qnx_detect_priority_inversion">qnx_detect_priority_inversion</button>
+              <button class="btn mcp-tool-btn" data-tool="qnx_inspect_threads">qnx_inspect_threads</button>
+              <button class="btn mcp-tool-btn" data-tool="qnx_analyze_ipc_graph">qnx_analyze_ipc_graph</button>
+              <button class="btn mcp-tool-btn" data-tool="qnx_export_report">qnx_export_report</button>
+            </div>
+            <div class="mcp-output" id="mcpOutput">Click any STDIO MCP tool above to execute a live JSON-RPC 2.0 `tools/call` against the current QNX Neutrino 8.0 snapshot...</div>
+          </div>
+
+          <!-- Tab 2: Raw pidin / traceprinter parser -->
+          <div id="tab-raw" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <textarea class="raw-textarea" id="rawInput" spellcheck="false"></textarea>
+            <div class="input-row">
+              <button class="btn btn-primary" id="btnAnalyzeRaw">Analyze Pasted pidin / traceprinter Output</button>
+              <button class="btn" id="btnLoadSampleRaw">Load Current pidin Snapshot</button>
+            </div>
+            <div class="mcp-output" id="rawOutput" style="max-height:110px;">Paste output from `pidin -F "%a %b %N %h %p %P %H %J %e"` or `traceprinter` to run the microkernel analyzer directly.</div>
+          </div>
+
+          <!-- Tab 3: Live QConn Target Config -->
+          <div id="tab-qconn" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="color:var(--text-1);font-size:12px;">
+              Connect directly to a running QNX Neutrino 8.0 QEMU or hardware target exposing <code>qconn</code> on TCP port <code>8000</code>. When unreachable, the studio automatically falls back to deterministic Neutrino 8.0 telemetry.
+            </div>
+            <div class="input-row">
+              <label style="font-family:var(--mono);font-size:11px;color:var(--text-2);">Host</label>
+              <input class="text-input" id="qconnHost" value="127.0.0.1" style="width:140px;" />
+              <label style="font-family:var(--mono);font-size:11px;color:var(--text-2);">Port</label>
+              <input class="text-input" id="qconnPort" value="8000" style="width:80px;" />
+              <button class="btn btn-primary" id="btnConnectQconn">Probe Live QConn</button>
+            </div>
+            <div class="mcp-output" id="qconnStatusBox" style="max-height:140px;">Ready. Boot QNX 8.0 QEMU with `-netdev user,id=net0,hostfwd=tcp::8000-:8000` and start `qconn port=8000` on target.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SMP CPU Cores + Thread Table -->
+    <section class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span>SMP Per-CPU Utilization &amp; Neutrino Thread Table</span>
+          <span class="badge badge-info" id="threadCountBadge">0 THREADS</span>
+        </div>
+        <div class="panel-meta" id="stateFilters">
+          <button class="btn active" data-state="ALL" style="padding:3px 8px;">ALL</button>
+          <button class="btn" data-state="RUNNING" style="padding:3px 8px;">RUNNING</button>
+          <button class="btn" data-state="MUTEX" style="padding:3px 8px;">MUTEX</button>
+          <button class="btn" data-state="IPC" style="padding:3px 8px;">REPLY/SEND</button>
+          <button class="btn" data-state="RECEIVE" style="padding:3px 8px;">RECEIVE</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="cpu-grid" id="cpuGrid"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PID:TID</th>
+                <th>Process</th>
+                <th>Thread</th>
+                <th>Policy</th>
+                <th>Prio (Eff)</th>
+                <th>State</th>
+                <th>CPU</th>
+                <th>Blocked On</th>
+                <th>Ctx Sw</th>
+              </tr>
+            </thead>
+            <tbody id="threadTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!--__STATIC_ENGINE_INJECT__-->
+
+  <script>
+    (function () {
+      const state = {
+        scenario: 'priority_inversion',
+        mitigationApplied: false,
+        host: '127.0.0.1',
+        port: 8000,
+        threadFilter: 'ALL',
+        selectedNodePid: null,
+        data: null,
+        playing: true,
+        cursorUs: 0,
+        hoverSpan: null,
+        spanHitboxes: []
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      async function fetchTelemetry() {
+        if (window.__QNX_LOCAL_ENGINE__) {
+          const eng = window.__QNX_LOCAL_ENGINE__;
+          const snap = eng.generateSimulatedSnapshot(state.scenario, {
+            mitigationApplied: state.mitigationApplied
+          });
+          const conn =
+            state.scenario === 'live_qconn'
+              ? {
+                  mode: 'simulator_fallback',
+                  connected: false,
+                  target: `${state.host}:${state.port}`,
+                  reason: `Browser-native static demo — run \`npm start\` locally to open raw TCP socket to qconn ${state.host}:${state.port}`
+                }
+              : {
+                  mode: 'browser_simulator',
+                  connected: false,
+                  target: `${state.host}:${state.port}`,
+                  reason: `Browser-native QNX Neutrino 8.0 Simulator — scenario "${state.scenario}"`
+                };
+          const analysis = eng.analyzeSnapshot(snap, conn);
+          state.data = {
+            ...analysis,
+            rawPidin: eng.renderPidinText(snap),
+            rawTrace: eng.renderTraceloggerEvents(snap)
+          };
+          renderAll();
+          return;
+        }
+
+        const qs = new URLSearchParams({
+          scenario: state.scenario,
+          host: state.host,
+          port: String(state.port),
+          fix: state.mitigationApplied ? '1' : '0'
+        });
+        const resp = await fetch(`/api/telemetry?${qs.toString()}`);
+        state.data = await resp.json();
+        renderAll();
+      }
+
+      function renderAll() {
+        const d = state.data;
+        if (!d) return;
+
+        // Top metadata & connection pill
+        el('sysMeta').textContent = `procnto-smp-instr · ${d.system.cpuCount} SMP Cores · ${d.system.hostname}`;
+        const connPill = el('connPill');
+        if (d.connection.connected) {
+          connPill.className = 'conn-pill live';
+          connPill.innerHTML = `<span class="dot dot-ok"></span><span>LIVE qconn ${d.connection.target} (${d.connection.rttMs}ms)</span>`;
+        } else if (d.connection.mode === 'simulator_fallback') {
+          connPill.className = 'conn-pill';
+          connPill.innerHTML = `<span class="dot dot-live"></span><span>FALLBACK · ${d.connection.target}</span>`;
+        } else {
+          connPill.className = 'conn-pill';
+          connPill.innerHTML = `<span class="dot dot-live"></span><span>SIMULATOR · qconn:${state.port}</span>`;
+        }
+
+        // Scenario buttons
+        document.querySelectorAll('.scenario-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.scenario === state.scenario);
+        });
+
+        // Fix toggle button visibility/state
+        const fixBtn = el('btnToggleFix');
+        if (state.scenario === 'priority_inversion' || state.scenario === 'live_qconn') {
+          fixBtn.classList.remove('hidden');
+          if (state.mitigationApplied) {
+            fixBtn.textContent = 'Revert to PTHREAD_PRIO_NONE (Buggy)';
+            fixBtn.className = 'btn btn-danger';
+          } else {
+            fixBtn.textContent = 'Apply PTHREAD_PRIO_INHERIT Fix';
+            fixBtn.className = 'btn btn-success';
+          }
+        } else {
+          fixBtn.classList.add('hidden');
+        }
+
+        renderKpis(d);
+        renderTimeline();
+        renderIpcGraph(d);
+        renderDiagnosticCards(d);
+        renderCpusAndThreads(d);
+
+        // Update raw pidin textarea if empty
+        if (!el('rawInput').value.trim() && d.rawPidin) {
+          el('rawInput').value = d.rawPidin;
+        }
+        el('qconnStatusBox').textContent = JSON.stringify(d.connection, null, 2);
+      }
+
+      function renderKpis(d) {
+        const hs = d.metrics.healthScore;
+        el('kpiHealthVal').textContent = `${hs} / 100`;
+        const hBadge = el('kpiHealthBadge');
+        const hCard = el('kpiHealthCard');
+        if (hs >= 85) {
+          hBadge.textContent = 'NOMINAL';
+          hBadge.className = 'badge badge-ok';
+          hCard.style.setProperty('--kpi-accent', 'var(--emerald)');
+          el('kpiHealthSub').textContent = 'All real-time WCET deadlines met';
+        } else if (hs >= 55) {
+          hBadge.textContent = 'DEGRADED';
+          hBadge.className = 'badge badge-warn';
+          hCard.style.setProperty('--kpi-accent', 'var(--amber)');
+          el('kpiHealthSub').textContent = 'Contention or latency elevated';
+        } else {
+          hBadge.textContent = 'CRITICAL';
+          hBadge.className = 'badge badge-crit';
+          hCard.style.setProperty('--kpi-accent', 'var(--red)');
+          el('kpiHealthSub').textContent =
+            d.ipcGraph.deadlocks.length > 0
+              ? 'Cyclic IPC REPLY deadlock active'
+              : 'Unbounded priority inversion';
+        }
+
+        // Inversions
+        const invCard = el('kpiInvCard');
+        const invBadge = el('kpiInvBadge');
+        if (d.activeInversionCount > 0) {
+          const top = d.priorityInversions[0];
+          el('kpiInvVal').textContent = `${d.activeInversionCount} Active`;
+          invBadge.textContent = 'UNBOUNDED';
+          invBadge.className = 'badge badge-crit';
+          invCard.style.setProperty('--kpi-accent', 'var(--red)');
+          el('kpiInvSub').textContent = `${top.mutexId} · ${top.protocol === 'PTHREAD_PRIO_NONE' ? 'PRIO_NONE' : top.protocol}`;
+        } else if (d.resolvedInversionCount > 0) {
+          const top = d.priorityInversions[0];
+          el('kpiInvVal').textContent = `${d.resolvedInversionCount} PI-Bounded`;
+          invBadge.textContent = 'RESOLVED';
+          invBadge.className = 'badge badge-boost';
+          invCard.style.setProperty('--kpi-accent', 'var(--violet)');
+          el('kpiInvSub').textContent = `${top.mutexId} boosted P${top.lowPriorityHolder.nominalPriority}->P${top.lowPriorityHolder.effectivePriority}`;
+        } else {
+          el('kpiInvVal').textContent = '0 Active';
+          invBadge.textContent = 'CLEAN';
+          invBadge.className = 'badge badge-ok';
+          invCard.style.setProperty('--kpi-accent', 'var(--emerald)');
+          el('kpiInvSub').textContent = 'PTHREAD_PRIO_INHERIT verified';
+        }
+
+        // Blocking latency
+        const blockCard = el('kpiBlockCard');
+        el('kpiBlockVal').textContent = `${d.maxBlockingUs.toLocaleString('en-US')} µs`;
+        const inv0 = d.priorityInversions[0];
+        if (inv0 && inv0.deadlineViolated) {
+          blockCard.style.setProperty('--kpi-accent', 'var(--red)');
+          el('kpiBlockSub').textContent = `WCET ${inv0.deadlineUs.toLocaleString()} µs (+${inv0.deadlineOverrunUs.toLocaleString()} µs miss)`;
+        } else if (inv0 && inv0.inheritanceResolved) {
+          blockCard.style.setProperty('--kpi-accent', 'var(--emerald)');
+          el('kpiBlockSub').textContent = `Bounded < 100 µs (down from 4,280 µs!)`;
+        } else if (d.ipcGraph.deadlocks.length > 0) {
+          blockCard.style.setProperty('--kpi-accent', 'var(--rose)');
+          el('kpiBlockSub').textContent = `REPLY-blocked stall across chid:4 & chid:7`;
+        } else {
+          blockCard.style.setProperty('--kpi-accent', 'var(--emerald)');
+          el('kpiBlockSub').textContent = `Max critical section <= 92 µs`;
+        }
+
+        // IPC
+        const ipcCard = el('kpiIpcCard');
+        const ipcBadge = el('kpiIpcBadge');
+        const dlCount = d.ipcGraph.deadlocks.length;
+        el('kpiIpcVal').textContent = dlCount > 0 ? `${dlCount} Deadlock` : `${d.ipcGraph.summary.channelCount} Channels`;
+        if (dlCount > 0) {
+          ipcBadge.textContent = 'CYCLIC REPLY';
+          ipcBadge.className = 'badge badge-crit';
+          ipcCard.style.setProperty('--kpi-accent', 'var(--rose)');
+        } else if (d.ipcGraph.summary.blockedEdgeCount > 0) {
+          ipcBadge.textContent = 'STALLED';
+          ipcBadge.className = 'badge badge-warn';
+          ipcCard.style.setProperty('--kpi-accent', 'var(--amber)');
+        } else {
+          ipcBadge.textContent = 'FLOWING';
+          ipcBadge.className = 'badge badge-ok';
+          ipcCard.style.setProperty('--kpi-accent', 'var(--cyan)');
+        }
+        const bEdges = d.ipcGraph.summary.blockedEdgeCount;
+        el('kpiIpcSub').textContent = `${bEdges} blocked ${bEdges === 1 ? 'edge' : 'edges'} · ${d.ipcGraph.summary.totalMsgRateHz.toLocaleString()} msg/s`;
+
+        // CPU
+        el('kpiCpuVal').textContent = `${d.metrics.avgUtilizationPct}%`;
+        el('kpiCpuSub').textContent = `${d.metrics.totalContextSwitchesPerSec.toLocaleString()} ctx/s · p99 IRQ ${d.metrics.maxIrqLatencyP99Us} µs`;
+      }
+
+      /* ===================== HTML5 CANVAS SWIMLANE TIMELINE ===================== */
+      function renderTimeline() {
+        const d = state.data;
+        if (!d) return;
+        const canvas = el('timelineCanvas');
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = Math.max(400, Math.floor(rect.width));
+        const H = Math.max(260, Math.floor(rect.height));
+        if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Clear background
+        ctx.fillStyle = '#070c16';
+        ctx.fillRect(0, 0, W, H);
+
+        const padLeft = 148;
+        const padRight = 30;
+        const padTop = 30;
+        const padBottom = 26;
+        const plotW = W - padLeft - padRight;
+        const plotH = H - padTop - padBottom;
+        const windowUs = d.system.windowUs || 6000;
+
+        // Collect unique lanes ordered by priority desc
+        const laneMap = new Map();
+        for (const t of d.threads) {
+          if (t.pid === 1) continue;
+          const key = `${t.pid}:${t.tid}`;
+          if (!laneMap.has(key)) {
+            laneMap.set(key, {
+              key,
+              process: t.process,
+              name: t.name,
+              priority: t.priority,
+              effectivePriority: t.effectivePriority ?? t.priority,
+              cpu: t.cpu
+            });
+          }
+        }
+        for (const s of d.timeline) {
+          if (!laneMap.has(s.tidKey)) {
+            laneMap.set(s.tidKey, {
+              key: s.tidKey,
+              process: s.process,
+              name: s.name,
+              priority: s.priority,
+              effectivePriority: s.effectivePriority,
+              cpu: s.cpu
+            });
+          }
+        }
+        const lanes = Array.from(laneMap.values())
+          .sort((a, b) => b.priority - a.priority)
+          .slice(0, 8);
+        const laneH = plotH / Math.max(1, lanes.length);
+
+        const xOf = (us) => padLeft + (us / windowUs) * plotW;
+
+        // Vertical microsecond gridlines
+        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        for (let us = 0; us <= windowUs; us += 1000) {
+          const x = xOf(us);
+          ctx.strokeStyle = 'rgba(30, 47, 77, 0.65)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, padTop);
+          ctx.lineTo(x, H - padBottom);
+          ctx.stroke();
+
+          ctx.fillStyle = '#64748b';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${us.toLocaleString()} µs`, x, H - 9);
+        }
+
+        // Lane backgrounds & labels
+        lanes.forEach((lane, idx) => {
+          const y = padTop + idx * laneH;
+          if (idx % 2 === 0) {
+            ctx.fillStyle = 'rgba(18, 28, 48, 0.32)';
+            ctx.fillRect(padLeft, y, plotW, laneH);
+          }
+          ctx.strokeStyle = 'rgba(30, 47, 77, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(0, y + laneH);
+          ctx.lineTo(W, y + laneH);
+          ctx.stroke();
+
+          // Priority pill
+          const boosted = lane.effectivePriority > lane.priority;
+          ctx.fillStyle = boosted ? 'rgba(168, 85, 247, 0.25)' : lane.priority >= 50 ? 'rgba(0, 229, 255, 0.14)' : 'rgba(59, 130, 246, 0.12)';
+          ctx.fillRect(6, y + laneH * 0.5 - 8, 34, 16);
+          ctx.fillStyle = boosted ? '#e9d5ff' : lane.priority >= 50 ? '#67e8f9' : '#93c5fd';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillText(`P${lane.priority}`, 23, y + laneH * 0.5 + 3.5);
+
+          // Process name
+          ctx.fillStyle = '#cbd5e1';
+          ctx.textAlign = 'left';
+          ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const shortProc = lane.process.length > 14 ? lane.process.slice(0, 13) + '…' : lane.process;
+          ctx.fillText(shortProc, 45, y + laneH * 0.5 + 3.5);
+        });
+
+        // Draw timeline spans
+        const stateColors = {
+          RUNNING: { fill: 'rgba(16, 185, 129, 0.78)', stroke: '#34d399', text: '#022c22' },
+          MUTEX_INVERSION: { fill: 'rgba(239, 68, 68, 0.82)', stroke: '#fca5a5', text: '#fff' },
+          MUTEX_BOUNDED: { fill: 'rgba(56, 189, 248, 0.72)', stroke: '#7dd3fc', text: '#082f49' },
+          INTERFERER: { fill: 'rgba(245, 158, 11, 0.78)', stroke: '#fde68a', text: '#451a03' },
+          PREEMPTED_HOLDER: { fill: 'rgba(249, 115, 22, 0.38)', stroke: '#fb923c', text: '#ffedd5' },
+          PRIO_BOOSTED: { fill: 'rgba(168, 85, 247, 0.88)', stroke: '#e9d5ff', text: '#fff' },
+          IPC_BLOCKED: { fill: 'rgba(244, 63, 94, 0.8)', stroke: '#fda4af', text: '#fff' }
+        };
+
+        state.spanHitboxes = [];
+        for (const span of d.timeline) {
+          const laneIdx = lanes.findIndex((l) => l.key === span.tidKey);
+          if (laneIdx === -1) continue;
+          const x1 = xOf(span.startUs);
+          const x2 = xOf(span.endUs);
+          const bw = Math.max(6, x2 - x1);
+          const bh = Math.max(14, laneH - 10);
+          const by = padTop + laneIdx * laneH + (laneH - bh) / 2;
+          const pal = stateColors[span.state] || stateColors.RUNNING;
+
+          ctx.save();
+          if (span.state === 'MUTEX_INVERSION' || span.state === 'PRIO_BOOSTED' || span.state === 'IPC_BLOCKED') {
+            ctx.shadowColor = pal.stroke;
+            ctx.shadowBlur = 10;
+          }
+          ctx.fillStyle = pal.fill;
+          ctx.strokeStyle = pal.stroke;
+          ctx.lineWidth = state.hoverSpan === span ? 2 : 1;
+
+          // Rounded bar
+          const r = 3;
+          ctx.beginPath();
+          ctx.moveTo(x1 + r, by);
+          ctx.lineTo(x1 + bw - r, by);
+          ctx.quadraticCurveTo(x1 + bw, by, x1 + bw, by + r);
+          ctx.lineTo(x1 + bw, by + bh - r);
+          ctx.quadraticCurveTo(x1 + bw, by + bh, x1 + bw - r, by + bh);
+          ctx.lineTo(x1 + r, by + bh);
+          ctx.quadraticCurveTo(x1, by + bh, x1, by + bh - r);
+          ctx.lineTo(x1, by + r);
+          ctx.quadraticCurveTo(x1, by, x1 + r, by);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Diagonal hazard hatching for preempted holder
+          if (span.state === 'PREEMPTED_HOLDER' && bw > 14) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x1, by, bw, bh);
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
+            ctx.lineWidth = 1;
+            for (let sx = x1 - bh; sx < x1 + bw; sx += 8) {
+              ctx.beginPath();
+              ctx.moveTo(sx, by + bh);
+              ctx.lineTo(sx + bh, by);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // Inline label when wide enough
+          if (bw > 56) {
+            ctx.fillStyle = pal.text;
+            ctx.font = 'bold 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'left';
+            const tag =
+              span.state === 'MUTEX_INVERSION'
+                ? `BLOCKED ${span.endUs - span.startUs} µs (NO PI!)`
+                : span.state === 'INTERFERER'
+                  ? `P${span.priority} PREEMPTS P15 HOLDER`
+                  : span.state === 'PREEMPTED_HOLDER'
+                    ? `STARVED HOLDING MUTEX (${span.endUs - span.startUs}µs)`
+                    : span.state === 'PRIO_BOOSTED'
+                      ? `PI P${span.priority}→P${span.effectivePriority}`
+                      : span.state === 'IPC_BLOCKED'
+                        ? `IPC BLOCKED ${span.endUs - span.startUs} µs`
+                        : `CPU${span.cpu} · ${span.endUs - span.startUs}µs`;
+            const maxChars = Math.floor((bw - 10) / 5.9);
+            const clipped = tag.length > maxChars ? tag.slice(0, Math.max(3, maxChars - 1)) + '…' : tag;
+            ctx.fillText(clipped, x1 + 5, by + bh * 0.5 + 3.2);
+          }
+
+          state.spanHitboxes.push({ x: x1, y: by, w: bw, h: bh, span });
+        }
+
+        // Draw markers (WCET deadlines / PI boost / Deadlock) with collision-free pill labels
+        const sortedMarkers = [...(d.markers || [])].sort((a, b) => a.timeUs - b.timeUs);
+        let lastLabelRight = -1;
+        for (const m of sortedMarkers) {
+          const mx = xOf(m.timeUs);
+          const color =
+            m.kind === 'deadline_miss' || m.kind === 'hazard'
+              ? '#ef4444'
+              : m.kind === 'boost'
+                ? '#c084fc'
+                : m.kind === 'deadline_ok'
+                  ? '#10b981'
+                  : '#00e5ff';
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(mx, padTop - 4);
+          ctx.lineTo(mx, H - padBottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = 'bold 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const tw = ctx.measureText(m.label).width;
+          const pillW = tw + 10;
+          let lx = mx - pillW / 2;
+          if (lx < padLeft) lx = padLeft;
+          if (lx + pillW > W - 6) lx = W - 6 - pillW;
+          if (lx < lastLabelRight + 6) lx = lastLabelRight + 6;
+          lastLabelRight = lx + pillW;
+
+          ctx.fillStyle = 'rgba(7, 12, 22, 0.92)';
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1;
+          ctx.fillRect(lx, 5, pillW, 16);
+          ctx.strokeRect(lx, 5, pillW, 16);
+
+          ctx.fillStyle = color;
+          ctx.textAlign = 'left';
+          ctx.fillText(m.label, lx + 5, 16);
+          ctx.restore();
+        }
+
+        // Animated sweep cursor
+        const cx = xOf(state.cursorUs);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.78)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(cx, padTop);
+        ctx.lineTo(cx, H - padBottom);
+        ctx.stroke();
+        ctx.restore();
+        el('cursorReadout').textContent = `t = ${Math.round(state.cursorUs).toLocaleString()} µs`;
+      }
+
+      /* ===================== SVG QNX IPC GRAPH ===================== */
+      function renderIpcGraph(d) {
+        const svg = el('ipcSvg');
+        const graph = d.ipcGraph;
+        const nodes = graph.nodes || [];
+        const edges = graph.edges || [];
+
+        el('ipcGraphBadge').textContent = `${graph.summary.nodeCount} PROCS · ${graph.summary.channelCount} CHIDS`;
+
+        // Deterministic engineering layout positions for ADAS QNX microservices
+        const presetPos = {
+          adas_lidar_rx: { x: 88, y: 66 },
+          sensor_fusion: { x: 256, y: 74 },
+          hdmap_server: { x: 438, y: 74 },
+          path_planner: { x: 256, y: 170 },
+          camera_h264_enc: { x: 438, y: 170 },
+          aeb_brake_ctrl: { x: 102, y: 184 },
+          can_tx_daemon: { x: 102, y: 268 },
+          diag_telemetry_d: { x: 278, y: 268 },
+          'io-sock': { x: 438, y: 268 },
+          logger_svc: { x: 438, y: 268 }
+        };
+
+        const posMap = new Map();
+        nodes.forEach((n, idx) => {
+          if (presetPos[n.process] && !Array.from(posMap.values()).some((p) => p.x === presetPos[n.process].x && p.y === presetPos[n.process].y)) {
+            posMap.set(n.pid, presetPos[n.process]);
+          } else {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            posMap.set(n.pid, { x: 95 + col * 172, y: 64 + row * 94 });
+          }
+        });
+
+        let defs = `
+          <defs>
+            <marker id="arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#00e5ff" />
+            </marker>
+            <marker id="arr-pulse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa" />
+            </marker>
+            <marker id="arr-block" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
+            </marker>
+            <filter id="glow-red" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+        `;
+
+        // Subtle engineering grid background
+        let bg = `<g stroke="rgba(30,47,77,0.35)" stroke-width="0.7">`;
+        for (let gx = 40; gx < 540; gx += 40) bg += `<line x1="${gx}" y1="0" x2="${gx}" y2="310"/>`;
+        for (let gy = 40; gy < 310; gy += 40) bg += `<line x1="0" y1="${gy}" x2="540" y2="${gy}"/>`;
+        bg += `</g>`;
+
+        // Draw edges with quadratic curve offset so bidirectional deadlock edges don't overlap!
+        let edgesMarkup = '<g>';
+        edges.forEach((e, idx) => {
+          const p1 = posMap.get(e.fromPid);
+          const p2 = posMap.get(e.toPid);
+          if (!p1 || !p2) return;
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const ux = dx / dist;
+          const uy = dy / dist;
+
+          // Shrink endpoints to box perimeter
+          const sx = p1.x + ux * 56;
+          const sy = p1.y + uy * 22;
+          const ex = p2.x - ux * 56;
+          const ey = p2.y - uy * 22;
+
+          // Curve offset for reciprocal edges
+          const hasReverse = edges.some((o) => o.fromPid === e.toPid && o.toPid === e.fromPid);
+          const curveBias = hasReverse ? 28 : 10;
+          const mx = (sx + ex) / 2 - uy * curveBias;
+          const my = (sy + ey) / 2 + ux * curveBias;
+
+          const isPulse = e.type === 'Pulse';
+          const color = e.inDeadlockCycle ? '#f43f5e' : e.blocked ? '#f59e0b' : isPulse ? '#60a5fa' : '#00e5ff';
+          const marker = e.blocked || e.inDeadlockCycle ? 'url(#arr-block)' : isPulse ? 'url(#arr-pulse)' : 'url(#arr-ok)';
+          const dash = isPulse ? '5 4' : e.blocked ? '7 3' : 'none';
+          const cls = e.inDeadlockCycle ? 'edge-deadlock' : '';
+          const pathId = `ipc-edge-${idx}`;
+          const dPath = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+
+          edgesMarkup += `
+            <path id="${pathId}" d="${dPath}" fill="none" stroke="${color}" stroke-width="${e.inDeadlockCycle ? 2.6 : 1.7}"
+              stroke-dasharray="${dash}" marker-end="${marker}" class="${cls}" ${e.inDeadlockCycle ? 'filter="url(#glow-red)"' : ''} />
+          `;
+
+          // Animated moving message packet on healthy flowing links
+          if (!e.blocked && e.rateHz > 0) {
+            const dur = Math.max(1.1, 3.2 - Math.min(2, e.rateHz / 500)).toFixed(2);
+            edgesMarkup += `
+              <circle r="2.7" fill="${color}">
+                <animateMotion dur="${dur}s" repeatCount="indefinite" path="${dPath}" />
+              </circle>
+            `;
+          }
+
+          // Edge latency / deadlock label
+          const lx = (sx + 2 * mx + ex) / 4;
+          const ly = (sy + 2 * my + ey) / 4;
+          const badgeTxt = e.inDeadlockCycle
+            ? `REPLY ${e.waitUs}µs`
+            : e.blocked
+              ? `${e.blockedState || 'WAIT'} ${e.waitUs}µs`
+              : `${e.latencyUs}µs`;
+          const bw = badgeTxt.length * 5.6 + 8;
+          edgesMarkup += `
+            <rect x="${(lx - bw / 2).toFixed(1)}" y="${(ly - 8).toFixed(1)}" width="${bw.toFixed(1)}" height="14" rx="3"
+              fill="#070c16" stroke="${color}" stroke-width="0.9" />
+            <text x="${lx.toFixed(1)}" y="${(ly + 2).toFixed(1)}" text-anchor="middle" fill="${color}"
+              font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="700">${badgeTxt}</text>
+          `;
+        });
+        edgesMarkup += '</g>';
+
+        // Draw process nodes
+        let nodesMarkup = '<g>';
+        nodes.forEach((n) => {
+          const p = posMap.get(n.pid);
+          if (!p) return;
+          const selected = state.selectedNodePid === n.pid;
+          const stroke = n.inDeadlockCycle
+            ? '#f43f5e'
+            : n.blocked
+              ? '#ef4444'
+              : selected
+                ? '#00e5ff'
+                : n.maxPriority >= 50
+                  ? '#38bdf8'
+                  : '#334155';
+          const fill = n.inDeadlockCycle
+            ? 'rgba(244, 63, 94, 0.22)'
+            : n.blocked
+              ? 'rgba(239, 68, 68, 0.18)'
+              : '#101a2e';
+          const chTag = n.channels.length ? `chid:${n.channels.map((c) => c.chid).join(',')}` : n.state;
+          const label = n.process.length > 15 ? n.process.slice(0, 14) + '…' : n.process;
+
+          nodesMarkup += `
+            <g class="ipc-node" data-pid="${n.pid}" transform="translate(${(p.x - 58).toFixed(1)}, ${(p.y - 21).toFixed(1)})">
+              <rect width="116" height="42" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${selected || n.inDeadlockCycle ? 2 : 1.3}"
+                ${n.inDeadlockCycle ? 'filter="url(#glow-red)"' : ''} />
+              <text x="8" y="16" fill="#f1f5f9" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700">${label}</text>
+              <text x="8" y="31" fill="${n.inDeadlockCycle ? '#fda4af' : '#94a3b8'}" font-family="ui-monospace, Menlo, monospace" font-size="8.5">${chTag}</text>
+              <rect x="82" y="21" width="28" height="14" rx="3" fill="${n.maxPriority >= 50 ? 'rgba(0,229,255,0.18)' : 'rgba(59,130,246,0.18)'}"/>
+              <text x="96" y="31" text-anchor="middle" fill="${n.maxPriority >= 50 ? '#67e8f9' : '#93c5fd'}" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="700">P${n.maxPriority}</text>
+            </g>
+          `;
+        });
+        nodesMarkup += '</g>';
+
+        svg.innerHTML = defs + bg + edgesMarkup + nodesMarkup;
+
+        svg.querySelectorAll('.ipc-node').forEach((g) => {
+          g.addEventListener('click', () => {
+            const pid = Number(g.getAttribute('data-pid'));
+            state.selectedNodePid = pid;
+            const node = nodes.find((x) => x.pid === pid);
+            if (node) {
+              const chStr = node.channels.length
+                ? node.channels.map((c) => `chid:${c.chid} (q=${c.queueDepth}, p99=${c.p99LatencyUs}µs)`).join(', ')
+                : 'client-only';
+              el('ipcNodeInfo').innerHTML = `<span><strong style="color:var(--cyan);">${node.process}</strong> (pid ${node.pid}) · P${node.maxPriority}/${node.policy} · state <strong>${node.state}</strong></span><span>Channels: ${chStr}</span>`;
+            }
+            renderIpcGraph(d);
+          });
+        });
+      }
+
+      /* ===================== DIAGNOSTIC CARDS ===================== */
+      function renderDiagnosticCards(d) {
+        const host = el('diagnosticCards');
+        const blocks = [];
+
+        // Priority Inversions
+        for (const inv of d.priorityInversions) {
+          const isResolved = inv.inheritanceResolved;
+          const cardClass = isResolved ? 'alert-card resolved' : 'alert-card critical';
+          const badge = isResolved
+            ? `<span class="badge badge-ok">RESOLVED BY PTHREAD_PRIO_INHERIT</span>`
+            : `<span class="badge badge-crit">${inv.severity} · ${inv.classification.replace(/_/g, ' ')}</span>`;
+
+          const interfHtml =
+            !isResolved && inv.interferers.length
+              ? `<span class="chain-arrow">← preempted by</span><span class="chain-pill interf">${inv.interferers.map((i) => `${i.process} [P${i.priority}]`).join(', ')}</span>`
+              : '';
+
+          const holderPill = isResolved
+            ? `<span class="chain-pill boosted">${inv.lowPriorityHolder.process} [P${inv.lowPriorityHolder.nominalPriority} → P${inv.lowPriorityHolder.effectivePriority}]</span>`
+            : `<span class="chain-pill low">${inv.lowPriorityHolder.process} [P${inv.lowPriorityHolder.nominalPriority}]</span>`;
+
+          blocks.push(`
+            <div class="${cardClass}">
+              <div class="alert-head">
+                <div style="font-weight:700;font-size:13px;">
+                  <code>${inv.mutexId}</code>
+                  <span style="color:var(--text-2);font-family:var(--mono);font-size:11px;margin-left:6px;">${inv.mutexAddress} · ${inv.protocol}</span>
+                </div>
+                ${badge}
+              </div>
+              <div class="chain-diagram">
+                <span class="chain-pill high">${inv.highPriorityWaiter.process} [P${inv.highPriorityWaiter.priority} ${inv.highPriorityWaiter.policy}]</span>
+                <span class="chain-arrow">→ waits →</span>
+                <span class="chain-pill mutex">${inv.mutexId}</span>
+                <span class="chain-arrow">→ held by →</span>
+                ${holderPill}
+                ${interfHtml}
+              </div>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;">
+                <span>Blocking: <strong style="color:${isResolved ? '#6ee7b7' : '#fca5a5'};">${inv.worstCaseBlockingUs.toLocaleString()} µs</strong></span>
+                <span>Critical Section: <strong>${inv.criticalSectionUs} µs</strong></span>
+                ${
+                  inv.deadlineUs
+                    ? `<span>WCET Deadline: <strong style="color:${inv.deadlineViolated ? '#fca5a5' : '#6ee7b7'};">${inv.deadlineUs.toLocaleString()} µs (${inv.deadlineViolated ? `+${inv.deadlineOverrunUs.toLocaleString()} µs MISS` : 'MET'})</strong></span>`
+                    : ''
+                }
+                ${
+                  !isResolved && inv.latencyReductionPct > 0
+                    ? `<span style="color:#67e8f9;">PI Fix Savings: <strong>-${inv.latencyReductionPct}%</strong></span>`
+                    : ''
+                }
+              </div>
+              <div style="color:var(--text-1);font-size:12px;">${inv.mitigation.summary}</div>
+              <div class="code-box"><button class="btn copy-btn" data-copy="${encodeURIComponent(inv.mitigation.codeSnippet)}">Copy C</button>${escapeHtml(inv.mitigation.codeSnippet)}</div>
+            </div>
+          `);
+        }
+
+        // IPC Deadlocks
+        for (const dl of d.ipcGraph.deadlocks) {
+          blocks.push(`
+            <div class="alert-card critical">
+              <div class="alert-head">
+                <div style="font-weight:700;font-size:13px;">Cyclic QNX IPC MsgSend / REPLY Deadlock</div>
+                <span class="badge badge-crit">CRITICAL · ${dl.maxWaitUs.toLocaleString()} µs STALL</span>
+              </div>
+              <div class="chain-diagram">
+                ${dl.processes.map((p) => `<span class="chain-pill high">${p} [REPLY]</span>`).join('<span class="chain-arrow">⇄ MsgSend ⇄</span>')}
+              </div>
+              <div style="color:var(--text-1);font-size:12px;">${dl.mitigation.summary}</div>
+              <div class="code-box"><button class="btn copy-btn" data-copy="${encodeURIComponent(dl.mitigation.codeSnippet)}">Copy C</button>${escapeHtml(dl.mitigation.codeSnippet)}</div>
+            </div>
+          `);
+        }
+
+        // Channel warnings
+        for (const w of d.ipcGraph.channelWarnings) {
+          blocks.push(`
+            <div class="alert-card" style="border-color:rgba(245,158,11,0.45);">
+              <div class="alert-head">
+                <div style="font-weight:700;font-size:12.5px;">Channel <code>chid:${w.chid}</code> (${w.ownerProcess})</div>
+                <span class="badge badge-warn">${w.kind.replace(/_/g, ' ')}</span>
+              </div>
+              <div style="color:var(--text-1);font-size:12px;">${w.detail}</div>
+            </div>
+          `);
+        }
+
+        if (blocks.length === 0) {
+          blocks.push(`
+            <div class="alert-card resolved">
+              <div class="alert-head">
+                <div style="font-weight:700;font-size:13px;">Zero Priority Inversions &amp; Zero IPC Deadlocks</div>
+                <span class="badge badge-ok">QNX RTOS VERIFIED</span>
+              </div>
+              <div style="color:var(--text-1);font-size:12px;">
+                All monitored QNX Neutrino 8.0 POSIX mutexes enforce <code>PTHREAD_PRIO_INHERIT</code> and all synchronous <code>MsgSend</code>/<code>MsgReply</code> channels preserve priority floating with healthy WCET headroom across 4 SMP cores.
+              </div>
+            </div>
+          `);
+        }
+
+        host.innerHTML = blocks.join('');
+        host.querySelectorAll('.copy-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const text = decodeURIComponent(btn.dataset.copy);
+            try {
+              await navigator.clipboard.writeText(text);
+              btn.textContent = 'Copied!';
+              setTimeout(() => (btn.textContent = 'Copy C'), 1300);
+            } catch {
+              btn.textContent = 'Ready';
+            }
+          });
+        });
+      }
+
+      /* ===================== CPU CORES & THREAD TABLE ===================== */
+      function renderCpusAndThreads(d) {
+        const cpuGrid = el('cpuGrid');
+        cpuGrid.innerHTML = d.metrics.perCpu
+          .map((c) => {
+            const color = c.utilizationPct > 85 ? 'var(--red)' : c.utilizationPct > 65 ? 'var(--amber)' : 'var(--cyan)';
+            return `
+              <div class="cpu-card">
+                <div class="cpu-top">
+                  <strong style="color:var(--text-0);">CPU ${c.id}</strong>
+                  <span style="color:${color};font-weight:700;">${c.utilizationPct}%</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, c.utilizationPct)}%;background:${color};"></div></div>
+                <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--text-2);">
+                  <span>ker ${c.kernelPct}% · IRQ ${c.irqLatencyP99Us}µs</span>
+                  <span>${c.topThread}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        const threads = d.threads.filter((t) => {
+          if (state.threadFilter === 'ALL') return true;
+          if (state.threadFilter === 'IPC') return t.state === 'REPLY' || t.state === 'SEND';
+          return t.state === state.threadFilter;
+        });
+
+        el('threadCountBadge').textContent = `${threads.length} / ${d.threads.length} THREADS`;
+        el('threadTableBody').innerHTML = threads
+          .map((t) => {
+            const boosted = (t.effectivePriority ?? t.priority) > t.priority;
+            const prioCell = boosted
+              ? `<span style="color:#e9d5ff;font-weight:700;">${t.priority} → ${t.effectivePriority} (PI)</span>`
+              : `${t.priority}`;
+            return `
+              <tr>
+                <td>${t.pid}:${t.tid}</td>
+                <td style="color:var(--text-0);font-weight:600;">${escapeHtml(t.process)}</td>
+                <td>${escapeHtml(t.name)}</td>
+                <td>${t.policy}</td>
+                <td>${prioCell}</td>
+                <td><span class="state-pill st-${t.state}">${t.state}</span></td>
+                <td>CPU${t.cpu}</td>
+                <td style="color:${t.blockedOn ? '#fca5a5' : 'var(--text-2)'};">${escapeHtml(t.blockedOn || '-')}</td>
+                <td>${t.switches ?? 0}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      /* ===================== MCP TOOL CONSOLE ===================== */
+      async function runMcpTool(toolName) {
+        const out = el('mcpOutput');
+        out.textContent = `Invoking STDIO MCP JSON-RPC 2.0 -> ${toolName}...`;
+
+        const args = {
+          scenario: state.scenario,
+          host: state.host,
+          port: state.port,
+          applyInheritanceFix: state.mitigationApplied,
+          ...(toolName === 'qnx_export_report' ? { format: 'markdown' } : {})
+        };
+
+        const rpcReq = {
+          jsonrpc: '2.0',
+          id: Date.now(),
+          method: 'tools/call',
+          params: { name: toolName, arguments: args }
+        };
+
+        if (window.__QNX_LOCAL_ENGINE__) {
+          const d = state.data;
+          let content;
+          if (toolName === 'qnx_inspect_threads') {
+            content = { totalThreads: d.threads.length, healthScore: d.metrics.healthScore, threads: d.threads };
+          } else if (toolName === 'qnx_detect_priority_inversion') {
+            content = {
+              activeInversionCount: d.activeInversionCount,
+              resolvedInversionCount: d.resolvedInversionCount,
+              maxBlockingUs: d.maxBlockingUs,
+              priorityInversions: d.priorityInversions
+            };
+          } else if (toolName === 'qnx_analyze_ipc_graph') {
+            content = d.ipcGraph;
+          } else {
+            content = window.__QNX_LOCAL_ENGINE__.formatMarkdownReport(d);
+          }
+          const mockRes = {
+            jsonrpc: '2.0',
+            id: rpcReq.id,
+            result: {
+              content: [{ type: 'text', text: typeof content === 'string' ? content : JSON.stringify(content, null, 2) }]
+            }
+          };
+          out.textContent = `// REQUEST\n${JSON.stringify(rpcReq, null, 2)}\n\n// RESPONSE\n${mockRes.result.content[0].text}`;
+          return;
+        }
+
+        const resp = await fetch('/api/mcp-preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(rpcReq)
+        });
+        const payload = await resp.json();
+        const textOut = payload.response?.result?.content?.[0]?.text || JSON.stringify(payload.response, null, 2);
+        out.textContent = `// REQUEST (JSON-RPC 2.0)\n${JSON.stringify(payload.request, null, 2)}\n\n// MCP TOOL RESPONSE\n${textOut}`;
+      }
+
+      /* ===================== RAW PARSER & EXPORT ===================== */
+      async function runRawParser() {
+        const text = el('rawInput').value;
+        if (!text.trim()) return;
+        let result;
+        if (window.__QNX_LOCAL_ENGINE__) {
+          result = window.__QNX_LOCAL_ENGINE__.analyzeRawText(text);
+        } else {
+          const resp = await fetch('/api/analyze-raw', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          result = await resp.json();
+        }
+        el('rawOutput').textContent = JSON.stringify(
+          {
+            connection: result.connection,
+            healthScore: result.metrics.healthScore,
+            activeInversions: result.activeInversionCount,
+            ipcDeadlocks: result.ipcGraph.deadlocks.length,
+            threadsParsed: result.threads.length,
+            findings: result.priorityInversions.map((i) => i.chainSummary)
+          },
+          null,
+          2
+        );
+      }
+
+      function downloadBlob(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportReport(format) {
+        if (window.__QNX_LOCAL_ENGINE__ && state.data) {
+          const eng = window.__QNX_LOCAL_ENGINE__;
+          if (format === 'json') {
+            downloadBlob(`qnx-telemetry-${state.scenario}.json`, eng.formatJsonReport(state.data), 'application/json');
+          } else {
+            downloadBlob(`qnx-telemetry-${state.scenario}.md`, eng.formatMarkdownReport(state.data), 'text/markdown');
+          }
+          return;
+        }
+        const qs = new URLSearchParams({
+          scenario: state.scenario,
+          format,
+          host: state.host,
+          port: String(state.port),
+          fix: state.mitigationApplied ? '1' : '0'
+        });
+        window.location.href = `/api/export?${qs.toString()}`;
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      /* ===================== EVENT BINDINGS ===================== */
+      document.querySelectorAll('.scenario-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.scenario = btn.dataset.scenario;
+          state.mitigationApplied = false;
+          state.selectedNodePid = null;
+          fetchTelemetry();
+        });
+      });
+
+      el('btnToggleFix').addEventListener('click', () => {
+        state.mitigationApplied = !state.mitigationApplied;
+        fetchTelemetry();
+      });
+
+      el('btnExportJson').addEventListener('click', () => exportReport('json'));
+      el('btnExportMd').addEventListener('click', () => exportReport('markdown'));
+
+      el('btnTogglePlay').addEventListener('click', () => {
+        state.playing = !state.playing;
+        el('btnTogglePlay').textContent = state.playing ? 'Pause Sweep' : 'Resume Sweep';
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.tab;
+          ['mcp', 'raw', 'qconn'].forEach((t) => {
+            el(`tab-${t}`).classList.toggle('hidden', t !== tab);
+          });
+        });
+      });
+
+      document.querySelectorAll('.mcp-tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => runMcpTool(btn.dataset.tool));
+      });
+
+      el('btnAnalyzeRaw').addEventListener('click', runRawParser);
+      el('btnLoadSampleRaw').addEventListener('click', () => {
+        if (state.data?.rawPidin) el('rawInput').value = state.data.rawPidin;
+      });
+
+      el('btnConnectQconn').addEventListener('click', () => {
+        state.host = el('qconnHost').value.trim() || '127.0.0.1';
+        state.port = Number(el('qconnPort').value) || 8000;
+        state.scenario = 'live_qconn';
+        fetchTelemetry();
+      });
+
+      document.querySelectorAll('#stateFilters .btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#stateFilters .btn').forEach((b) => b.classList.remove('btn-primary'));
+          btn.classList.add('btn-primary');
+          state.threadFilter = btn.dataset.state;
+          if (state.data) renderCpusAndThreads(state.data);
+        });
+      });
+
+      // Canvas hover tooltips
+      const canvas = el('timelineCanvas');
+      const tooltip = el('canvasTooltip');
+      canvas.addEventListener('mousemove', (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = ev.clientX - rect.left;
+        const my = ev.clientY - rect.top;
+        const hit = state.spanHitboxes.find((b) => mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h);
+        state.hoverSpan = hit ? hit.span : null;
+        if (hit) {
+          const s = hit.span;
+          tooltip.style.display = 'block';
+          tooltip.style.left = `${Math.min(rect.width - 250, mx + 12)}px`;
+          tooltip.style.top = `${Math.max(8, my - 54)}px`;
+          tooltip.innerHTML = `
+            <div style="color:var(--cyan);font-weight:700;">${escapeHtml(s.process)} (${s.tidKey})</div>
+            <div>Prio: P${s.priority}${s.effectivePriority > s.priority ? ` → P${s.effectivePriority} (PI)` : ''} · CPU${s.cpu}</div>
+            <div>Span: ${s.startUs}–${s.endUs} µs (<strong>${s.endUs - s.startUs} µs</strong>)</div>
+            <div style="color:var(--text-2);margin-top:2px;">${escapeHtml(s.label)}</div>
+          `;
+        } else {
+          tooltip.style.display = 'none';
+        }
+        renderTimeline();
+      });
+      canvas.addEventListener('mouseleave', () => {
+        state.hoverSpan = null;
+        tooltip.style.display = 'none';
+        renderTimeline();
+      });
+
+      // Animation loop for live sweep cursor
+      let lastTs = 0;
+      function tick(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = ts - lastTs;
+        lastTs = ts;
+        if (state.playing && state.data) {
+          const windowUs = state.data.system.windowUs || 6000;
+          state.cursorUs = (state.cursorUs + dt * 0.65) % windowUs;
+          renderTimeline();
+        }
+        requestAnimationFrame(tick);
+      }
+
+      window.addEventListener('resize', () => renderTimeline());
+
+      // Initial boot
+      fetchTelemetry().then(() => {
+        runMcpTool('qnx_detect_priority_inversion');
+        requestAnimationFrame(tick);
+      });
+    })();
+  </script>
+</body>
+</html>
